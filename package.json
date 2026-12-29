@@ -1,0 +1,3 @@
+{"name":"szlaki3d","version":"1.0.0","private":true,
+ "dependencies":{"@capacitor/core":"^7","@capacitor/ios":"^7","maplibre-gl":"4.7.1"},
+ "devDependencies":{"@capacitor/cli":"^7"}}

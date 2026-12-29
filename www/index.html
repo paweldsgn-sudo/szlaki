@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Szlaki 3D</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<style>
+:root{--bg:#f6f4ee;--card:#fff;--ink:#17261f;--mut:#66756d;--line:#e3e0d6;--green:#1f6f4a;--soft:#e9efe9;--red:#d3372f;--glass:rgba(250,249,245,.9)}
+@media(prefers-color-scheme:dark){:root{--bg:#101714;--card:#1a231f;--ink:#eef3f0;--mut:#9dafa5;--line:#2c3933;--green:#2f8f62;--soft:#25312c;--glass:rgba(22,30,27,.9)}}
+html,body,#map{margin:0;height:100%;font:15px -apple-system,system-ui,sans-serif;color:var(--ink)}
+button{border:0;border-radius:14px;padding:12px 14px;background:var(--soft);color:var(--ink);font:600 15px inherit;font-family:inherit;white-space:nowrap}
+button:active{transform:scale(.96)}
+button.on{background:var(--green);color:#fff}
+#top{position:absolute;z-index:2;left:10px;right:56px;top:calc(10px + env(safe-area-inset-top));display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:6px}
+#top button{background:var(--glass);border-radius:30px;padding:10px 16px;box-shadow:0 2px 10px #0003}
+#bot{position:absolute;z-index:2;left:10px;right:10px;bottom:calc(30px + env(safe-area-inset-bottom));max-width:520px;margin:auto;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:24px;padding:14px;box-shadow:0 8px 30px #0004}
+#info{font-weight:600;line-height:1.4;margin:0 2px 12px}
+#info.off{color:var(--red);font-weight:800}
+.tools{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.tools button{padding:9px 2px;font-size:12px}
+.tools button i{display:block;font-style:normal;font-size:19px;line-height:1.3}
+#nav{width:100%;margin-top:8px;padding:15px;background:var(--green);color:#fff;font-size:16px}
+#nav.on{background:var(--ink);color:var(--bg)}
+#sos{position:absolute;right:0;top:-80px;width:68px;height:68px;padding:0;border-radius:50%;background:var(--red);color:#fff;font-weight:800;font-size:17px;border:4px solid #fff;box-shadow:0 4px 18px #d3372f88;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.panel{position:fixed;inset:0;z-index:5;background:var(--bg);overflow:auto;padding:calc(14px + env(safe-area-inset-top)) 16px 40px;display:none}
+.panel.open{display:block}
+.panel h2{font-size:26px;margin:16px 0 8px}
+.panel a.call{display:block;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--red);color:var(--ink);text-decoration:none;border-radius:14px;padding:15px;margin:8px 0;font-weight:600}
+.panel a#near{background:var(--red);color:#fff;border:0;padding:20px;border-radius:18px}
+#pos{background:var(--card);border-radius:14px;padding:14px;font-variant-numeric:tabular-nums}
+.card{background:var(--card);border-radius:20px;overflow:hidden;margin:14px 0;box-shadow:0 3px 14px #0002;padding-bottom:14px}
+.card header{color:#fff;padding:14px 16px 34px;position:relative;background:linear-gradient(150deg,var(--a),var(--b))}
+.card header:after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:28px;background:var(--card);clip-path:polygon(0 100%,0 80%,18% 30%,30% 65%,52% 0,68% 60%,80% 35%,100% 85%,100% 100%)}
+.card h3{margin:2px 0;font-size:21px}
+.card small{opacity:.85;font-weight:600}
+.card p{margin:10px 16px 12px;line-height:1.45;color:var(--mut)}
+.card button{margin:0 16px;width:calc(100% - 32px);background:var(--green);color:#fff}
+.Tatry{--a:#2c4a6e;--b:#6d8fb3}.Karkonosze{--a:#5b3f6b;--b:#a77d9c}.Bieszczady{--a:#8a5a22;--b:#c99a45}.Beskidy{--a:#1d5a40;--b:#5c9a6c}
+.warn{color:var(--red);font-weight:600}
+.maplibregl-ctrl-group{border-radius:14px!important;overflow:hidden}
+#head{position:absolute;z-index:4;left:10px;right:56px;top:calc(10px + env(safe-area-inset-top))}
+#top{position:static;padding:8px 0 6px}
+#search{display:flex;gap:6px;background:var(--glass);border-radius:30px;padding:5px;box-shadow:0 2px 10px #0003}
+#q{flex:1;min-width:0;border:0;background:none;color:var(--ink);font:16px system-ui,sans-serif;padding:6px 12px;outline:none}
+#search button{border-radius:30px;padding:9px 14px;background:var(--green);color:#fff}
+#results{display:none;background:var(--card);border-radius:18px;margin-top:6px;max-height:45vh;overflow:auto;box-shadow:0 6px 24px #0004}
+#results.open{display:block}
+#results button{display:block;width:100%;text-align:left;white-space:normal;background:none;border-radius:0;border-bottom:1px solid var(--line);font-weight:500}
+#results p{margin:0;padding:10px 14px;font-size:12px;color:var(--mut)}
+#results a,.note a{color:inherit}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.badge{display:inline-block;background:#fff;color:#17261f;border-radius:20px;padding:2px 10px;font-size:12px;margin-left:6px}
+.note{font-size:13px;color:var(--mut)}
+.fields{display:grid;gap:8px}.fields input{font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+</style></head><body>
+<div id="map"></div>
+<div id="head">
+<form id="search"><input id="q" type="search" enterkeyhint="search" placeholder="Szukaj: szczyt, miasto, wieś…" autocomplete="off"><button>Szukaj</button></form>
+<div id="results"></div><div id="top"></div></div>
+<div id="bot">
+<button id="sos">SOS</button>
+<div id="info">Włącz „Planuj” i stukaj w mapę albo wybierz trasę z atlasu.</div>
+<div class="tools"><button id="plan"><i>📍</i>Planuj</button><button id="undo"><i>↩️</i>Cofnij</button><button id="clear"><i>🗑️</i>Wyczyść</button><button id="atlasBtn"><i>⛰️</i>Atlas</button><button id="accBtn"><i>👤</i>Konto</button></div>
+<button id="nav">▶ Nawiguj</button></div>
+<div id="sosPanel" class="panel">
+<button data-close>✕ Zamknij</button>
+<h2>Pomoc w górach</h2>
+<p><b>Ta strona nie powiadamia ratowników sama.</b> Musisz potwierdzić połączenie i wysłać SMS.</p>
+<a class="call" id="near" href="tel:112" style="font-size:22px;text-align:center">Zadzwoń: 112</a>
+<a class="call" href="tel:+48601100300">Polska: GOPR / TOPR 601 100 300</a>
+<a class="call" href="tel:985">Polska: GOPR / TOPR 985</a>
+<a class="call" href="tel:+4201210">Czechy: Horská služba +420 1210</a>
+<a class="call" href="tel:18300">Słowacja: HZS 18300</a>
+<a class="call" href="tel:112">Numer alarmowy 112</a>
+<h3>Twoja lokalizacja</h3>
+<p><b>Najpierw zadzwoń</b> i podyktuj współrzędne. SMS może nie dotrzeć do ratowników.</p>
+<p id="pos" style="font-size:20px">Szukam pozycji…</p>
+<div style="display:flex;gap:6px;flex-wrap:wrap"><button id="sms">SMS na 601 100 300</button><button id="share">Udostępnij</button><button id="copy">Kopiuj</button></div>
+<p>Zainstaluj też oficjalną aplikację <b>Ratunek</b>, która wysyła lokalizację ratownikom.</p>
+</div>
+<div id="account" class="panel"><button data-close>✕ Zamknij</button><h2>Moje szczyty</h2>
+<h3 id="score"></h3><progress id="bar" max="28" style="width:100%"></progress>
+<p><label><input type="checkbox" id="auto"> Odhaczaj automatycznie na szczycie</label></p>
+<p class="note">Działa tylko przy otwartej apce i włączonym ekranie.</p>
+<button id="checkNow">Jestem na szczycie, sprawdź</button>
+<p id="accMsg" role="status"></p>
+<p id="offline" class="note">Konta online nie są jeszcze skonfigurowane (plik config.js). Postęp zapisuje się na tym telefonie.</p>
+<form id="form" class="fields"><input id="email" type="email" placeholder="E-mail" autocomplete="email"><input id="pass" type="password" placeholder="Hasło (min. 8 znaków)" autocomplete="current-password"><button>Zaloguj</button><button type="button" id="signup">Załóż konto</button></form>
+<div id="logged"><p id="who"></p><button id="logout">Wyloguj</button></div>
+<p id="list" style="white-space:pre-line;line-height:1.8"></p></div>
+<div id="atlas" class="panel"><button data-close>✕ Zamknij</button><h2>Atlas szlaków</h2>
+<p class="warn">Trasy są orientacyjne. Zimą sprawdź zamknięcia, komunikat lawinowy i pogodę.</p><div class="filters" id="fSet"></div><div class="filters" id="fLvl"></div>
+<p class="note">Stopień trudności to orientacyjna ocena dla warunków letnich. Zimą każda trasa jest trudniejsza. Punkty startu i szczytów są przybliżone.</p><div id="cards"></div></div>
+<script>
+(()=>{
+const g=id=>document.getElementById(id);
+let msg='',watch=null,here=null,num='112',sms='112',asked=0;
+const SERVICES={pl:['GOPR / TOPR','+48601100300','+48601100300'],cz:['Horská služba','+4201210','112'],sk:['HZS','18300','112']};
+// Kraj z mapy OSM; bez sieci zostaje 112
+async function locate(){
+ if(!here||Date.now()-asked<30000)return;asked=Date.now();
+ try{
+  const r=await fetch('https://nominatim.openstreetmap.org/reverse?format=json&zoom=3&lat='+here[0]+'&lon='+here[1]);
+  const s=SERVICES[(await r.json()).address.country_code];
+  const name=s?s[0]:'numer alarmowy';num=s?s[1]:'112';sms=s?s[2]:'112';
+  g('near').href='tel:'+num;g('near').textContent='Zadzwoń: '+name+' '+num;g('sms').textContent='SMS na '+sms;
+ }catch(e){asked=0}
+}
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{
+ b.parentElement.classList.remove('open');
+ if(watch!==null){navigator.geolocation.clearWatch(watch);watch=null}
+});
+const open=()=>{
+ g('sosPanel').classList.add('open');msg='';g('pos').textContent='Szukam pozycji…';
+ if(!navigator.geolocation){g('pos').textContent='Brak GPS w tej przeglądarce.';return}
+ if(watch!==null)return;
+ watch=navigator.geolocation.watchPosition(p=>{
+  const c=p.coords,ll=c.latitude.toFixed(5)+', '+c.longitude.toFixed(5);
+  const alt=c.altitude!=null?', wys. ok. '+Math.round(c.altitude)+' m':'';
+  const time=new Date(p.timestamp).toLocaleTimeString('pl');
+  g('pos').textContent=ll+' (±'+Math.round(c.accuracy)+' m'+alt+', '+time+')';
+  here=[c.latitude,c.longitude];locate();
+  msg='Potrzebuję pomocy w górach. Pozycja: '+ll+' (±'+Math.round(c.accuracy)+' m'+alt+', '+time+'). https://maps.google.com/?q='+c.latitude.toFixed(5)+','+c.longitude.toFixed(5);
+ },()=>{if(!msg)g('pos').textContent='Nie mogę ustalić pozycji. Włącz lokalizację.'},{enableHighAccuracy:true,timeout:20000});
+};
+const need=()=>msg||(alert('Pozycja jeszcze nieustalona.'),null);
+// Krótkie stuknięcie otwiera panel; przytrzymanie dodatkowo dzwoni po puszczeniu
+const HOLD=5,b=g('sos');let timer=null,left=0,armed=false;
+const reset=()=>{clearInterval(timer);timer=null;armed=false;b.textContent='SOS'};
+b.onpointerdown=e=>{
+ e.preventDefault();b.setPointerCapture?.(e.pointerId);reset();left=HOLD;b.textContent=left;
+ navigator.geolocation?.getCurrentPosition(p=>{here=[p.coords.latitude,p.coords.longitude];locate()},()=>{},{enableHighAccuracy:true});
+ timer=setInterval(()=>{
+  if(--left>0){b.textContent=left;return}
+  clearInterval(timer);armed=true;b.textContent='PUŚĆ';navigator.vibrate?.(600);open();
+ },1000);
+};
+b.onpointerup=()=>{const call=armed;reset();if(call)location.href='tel:'+num;else open()};
+b.onpointercancel=reset;
+b.oncontextmenu=e=>e.preventDefault();
+g('sms').onclick=()=>{const m=need();if(m)location.href='sms:'+sms+'?&body='+encodeURIComponent(m)};
+g('share').onclick=()=>{const m=need();if(m&&navigator.share)navigator.share({text:m}).catch(()=>{});else if(m)navigator.clipboard.writeText(m)};
+g('copy').onclick=()=>{const m=need();if(m)navigator.clipboard.writeText(m).then(()=>g('copy').textContent='Skopiowano').catch(()=>alert(m))};
+})();
+</script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const AREAS={Tatry:[19.98,49.23],Karkonosze:[15.69,50.755],Bieszczady:[22.65,49.1],Beskidy:[19.53,49.573]};
+const raster=(url,attribution,maxzoom)=>({type:'raster',tiles:[url],tileSize:256,maxzoom,attribution});
+const dem={type:'raster-dem',encoding:'terrarium',tileSize:256,maxzoom:14,
+ tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],attribution:'Teren: Mapzen / AWS'};
+const map=new maplibregl.Map({container:'map',center:AREAS.Tatry,zoom:12,pitch:60,maxPitch:75,
+ style:{version:8,sources:{
+  base:raster('https://tile.openstreetmap.org/{z}/{x}/{y}.png','© OpenStreetMap',19),
+  trails:raster('https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png','Szlaki: Waymarked Trails',17),
+  dem,shade:{...dem},
+  route:{type:'geojson',data:{type:'FeatureCollection',features:[]}}},
+ layers:[{id:'base',type:'raster',source:'base'},
+  {id:'shade',type:'hillshade',source:'shade',paint:{'hillshade-exaggeration':.35}},
+  {id:'trails',type:'raster',source:'trails'},
+  {id:'route',type:'line',source:'route',filter:['==','$type','LineString'],paint:{'line-color':'#7b1fa2','line-width':5}},
+  {id:'pts',type:'circle',source:'route',filter:['==','$type','Point'],paint:{'circle-radius':6,'circle-color':'#fff','circle-stroke-width':3,'circle-stroke-color':'#7b1fa2'}}],
+ terrain:{source:'dem',exaggeration:1.3}}});
+map.addControl(new maplibregl.NavigationControl({visualizePitch:true}));
+map.addControl(new maplibregl.GeolocateControl({positionOptions:{enableHighAccuracy:true},trackUserLocation:true,showUserHeading:true}));
+for(const [name,c] of Object.entries(AREAS)){
+ const b=document.createElement('button');b.textContent=name;
+ b.onclick=()=>map.flyTo({center:c,zoom:12,pitch:60});$('top').append(b);
+}
+let pts=[],planning=false,req=0,route=null,nav=null;
+try{pts=JSON.parse(localStorage.getItem('route'))||[]}catch(e){}
+async function draw(){
+ const id=++req;route=null;stopNav();
+ try{localStorage.setItem('route',JSON.stringify(pts))}catch(e){}
+ const features=pts.map(p=>({type:'Feature',geometry:{type:'Point',coordinates:p},properties:{}}));
+ const show=()=>map.getSource('route').setData({type:'FeatureCollection',features});
+ show();
+ if(pts.length<2){$('info').textContent=pts.length?'Dodaj kolejny punkt.':'Włącz „Planuj” i stukaj w mapę.';return}
+ $('info').textContent='Liczę trasę…';
+ try{
+  const url='https://brouter.de/brouter?lonlats='+pts.map(p=>p.join(',')).join('|')+'&profile=hiking-mountain&alternativeidx=0&format=geojson';
+  const r=await fetch(url);if(!r.ok)throw new Error(await r.text());
+  const f=(await r.json()).features[0];if(id!==req)return;
+  features.push(f);show();route=f;
+  const km=f.properties['track-length']/1000,up=+f.properties['filtered ascend'];
+  // Reguła Naismitha: 5 km/h + 1 h na 600 m podejścia
+  const min=Math.round((km/5+up/600)*60);
+  $('info').textContent=`${km.toFixed(1)} km · ↑ ${up} m · ok. ${Math.floor(min/60)} h ${min%60} min bez przerw`;
+ }catch(e){if(id===req)$('info').textContent='Nie udało się wyznaczyć trasy (brak sieci lub ścieżki).'}
+}
+$('plan').onclick=()=>{planning=!planning;$('plan').classList.toggle('on',planning)};
+$('undo').onclick=()=>{pts.pop();draw()};
+$('clear').onclick=()=>{pts=[];draw()};
+// --- Nawigacja ---
+const meters=(a,b)=>{const k=Math.PI/180,x=(b[0]-a[0])*k*Math.cos((a[1]+b[1])*k/2),y=(b[1]-a[1])*k;return Math.hypot(x,y)*6371000};
+// Rzut pozycji na odcinki trasy w przedziale [from,to)
+function nearest(p,line,from,to){
+ let best={d:Infinity,i:0,t:0};const kx=Math.cos(p[1]*Math.PI/180);
+ for(let i=from;i<to;i++){
+  const a=line[i],b=line[i+1],dx=(b[0]-a[0])*kx,dy=b[1]-a[1];
+  const t=Math.max(0,Math.min(1,((p[0]-a[0])*kx*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1)));
+  const q=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],d=meters(p,q);
+  if(d<best.d)best={d,i,t};
+ }
+ return best;
+}
+const say=t=>{try{speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(t),{lang:'pl-PL'}))}catch(e){}};
+async function keepAwake(){try{if(nav)nav.lock=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)keepAwake()});
+function onPos(pos){
+ if(!nav)return;
+ const c=pos.coords,p=[c.longitude,c.latitude],line=route.geometry.coordinates,n=line.length-1;
+ nav.marker.setLngLat(p).addTo(map);
+ // najpierw blisko ostatniego miejsca, żeby trasa tam i z powrotem się nie myliła
+ let m=nav.i===null?nearest(p,line,0,n):nearest(p,line,Math.max(0,nav.i-10),Math.min(n,nav.i+60));
+ if(m.d>80){const g=nearest(p,line,nav.i||0,n);if(g.d<m.d)m=g}
+ const off=m.d>Math.max(50,c.accuracy);
+ if(!off)nav.i=m.i;
+ let left=meters(line[m.i],line[m.i+1])*(1-m.t),up=0;
+ for(let i=m.i+1;i<n;i++)left+=meters(line[i],line[i+1]);
+ for(let i=m.i+1;i<=n;i++){const d=(line[i][2]??0)-(line[i-1][2]??0);if(d>0)up+=i===m.i+1?d*(1-m.t):d}
+ const min=Math.round((left/1000/5+up/600)*60);
+ $('info').classList.toggle('off',off);
+ $('info').textContent=off?`Poza trasą o ${Math.round(m.d)} m. Wróć do fioletowej linii, jeśli to bezpieczne.`
+  :`Zostało ${(left/1000).toFixed(1)} km · ↑ ok. ${Math.round(up)} m · ${Math.floor(min/60)} h ${min%60} min (GPS ±${Math.round(c.accuracy)} m)`;
+ if(off&&!nav.off){say('Zeszłaś lub zszedłeś z trasy');navigator.vibrate?.(500)}
+ nav.off=off;
+ if(!off&&left<30&&!nav.done){nav.done=true;say('Cel osiągnięty')}
+ const ahead=line[Math.min(n,m.i+8)];
+ const bearing=Math.atan2((ahead[0]-p[0])*Math.cos(p[1]*Math.PI/180),ahead[1]-p[1])*180/Math.PI;
+ map.easeTo({center:p,zoom:15,pitch:60,bearing});
+}
+function stopNav(){
+ if(!nav)return;
+ navigator.geolocation.clearWatch(nav.watch);nav.marker.remove();nav.lock?.release().catch(()=>{});nav=null;
+ $('nav').textContent='▶ Nawiguj';$('nav').classList.remove('on');$('info').classList.remove('off');
+}
+$('nav').onclick=()=>{
+ if(nav){stopNav();$('info').textContent='Nawigacja zatrzymana.';return}
+ if(!route){$('info').textContent='Najpierw zaplanuj trasę albo wybierz ją z atlasu.';return}
+ if(!navigator.geolocation){$('info').textContent='Brak GPS.';return}
+ planning=false;$('plan').classList.remove('on');
+ nav={i:null,marker:new maplibregl.Marker({color:'#1565c0'})};
+ $('nav').textContent='■ Stop';$('nav').classList.add('on');$('info').textContent='Czekam na GPS…';
+ say('Start nawigacji');keepAwake();
+ nav.watch=navigator.geolocation.watchPosition(onPos,()=>{$('info').textContent='Brak sygnału GPS lub zgody na lokalizację.'},{enableHighAccuracy:true});
+};
+
+// --- Atlas (punkty przybliżone). [nazwa, m, pasmo, trudność 1-3, KGP, opis, punkty trasy] ---
+const ATLAS=[
+['Rysy',2499,'Tatry',3,1,'Z Palenicy Białczańskiej przez Morskie Oko. Łańcuchy i duża ekspozycja; zimą tylko dla doświadczonych ze sprzętem.',[[20.1035,49.2551],[20.0713,49.2013],[20.0881,49.1795]]],
+['Babia Góra',1725,'Beskid Żywiecki',2,1,'Z Przełęczy Krowiarki. Pogoda zmienia się bardzo szybko.',[[19.5754,49.5880],[19.5295,49.5731]]],
+['Śnieżka',1603,'Karkonosze',2,1,'Z Karpacza. Na grani często silny wiatr.',[[15.7310,50.7650],[15.7270,50.7375],[15.7399,50.7360]]],
+['Śnieżnik',1423,'Masyw Śnieżnika',2,1,'Z Kletna.',[[16.8430,50.2420],[16.8478,50.2068]]],
+['Tarnica',1346,'Bieszczady',2,1,'Z Wołosatego, widok na połoniny.',[[22.6850,49.0665],[22.7267,49.0747]]],
+['Turbacz',1310,'Gorce',2,1,'Z Nowego Targu (Kowaniec). Długie, łagodne podejście.',[[20.0560,49.5050],[20.1114,49.5429]]],
+['Radziejowa',1266,'Beskid Sądecki',2,1,'Z przełęczy Obidza.',[[20.5870,49.4030],[20.6045,49.4494]]],
+['Skrzyczne',1257,'Beskid Śląski',2,1,'Ze Szczyrku. Strome podejście.',[[19.0335,49.7135],[19.0304,49.6844]]],
+['Mogielica',1171,'Beskid Wyspowy',2,1,'Z Jurkowa; na szczycie wieża widokowa.',[[20.2390,49.6830],[20.2767,49.6552]]],
+['Wysoka Kopa',1126,'Góry Izerskie',2,1,'Z Jakuszyc. Długi marsz.',[[15.4280,50.8170],[15.4200,50.8503]]],
+['Rudawiec',1106,'Góry Bialskie',2,1,'Z Bielic.',[[17.0080,50.2690],[16.9756,50.2440]]],
+['Orlica',1084,'Góry Orlickie',1,1,'Krótki spacer z Zieleńca.',[[16.3870,50.3400],[16.3606,50.3531]]],
+['Wysoka (Wysokie Skałki)',1050,'Pieniny',2,1,'Z Jaworek. Stromo i ślisko pod szczytem.',[[20.5400,49.4060],[20.5556,49.3802]]],
+['Wielka Sowa',1015,'Góry Sowie',1,1,'Z Przełęczy Sokolej; wieża widokowa.',[[16.4640,50.6580],[16.4856,50.6800]]],
+['Lackowa',997,'Beskid Niski',2,1,'Z Izb. Krótkie, ale bardzo strome podejście.',[[21.1280,49.4380],[21.0960,49.4283]]],
+['Kowadło',989,'Góry Złote',1,1,'Z Bielic.',[[17.0000,50.2700],[17.0132,50.2646]]],
+['Jagodna',977,'Góry Bystrzyckie',1,1,'Z Przełęczy Spalonej; łagodnie.',[[16.5430,50.2830],[16.5650,50.2525]]],
+['Skalnik',945,'Rudawy Janowickie',1,1,'Z Czarnowa.',[[15.9070,50.7950],[15.9000,50.8083]]],
+['Waligóra',936,'Góry Kamienne',2,1,'Od schroniska Andrzejówka. Krótko i bardzo stromo.',[[16.2840,50.6850],[16.2783,50.6806]]],
+['Czupel',930,'Beskid Mały',1,1,'Z Przełęczy Przegibek.',[[19.1670,49.7840],[19.1610,49.7678]]],
+['Szczeliniec Wielki',919,'Góry Stołowe',1,1,'Z Karłowa. Schody i skalny labirynt; szlak bywa sezonowo zamykany.',[[16.3400,50.4780],[16.3420,50.4847]]],
+['Lubomir',904,'Beskid Makowski',1,1,'Z Węglówki; obserwatorium na szczycie.',[[20.0800,49.7520],[20.0597,49.7669]]],
+['Biskupia Kopa',890,'Góry Opawskie',1,1,'Z Jarnołtówka; wieża widokowa.',[[17.4200,50.2800],[17.4290,50.2567]]],
+['Chełmiec',851,'Góry Wałbrzyskie',1,1,'Z Boguszowa-Gorc.',[[16.2050,50.7560],[16.2100,50.7794]]],
+['Kłodzka Góra',765,'Góry Bardzkie',1,1,'Z Przełęczy Kłodzkiej.',[[16.7550,50.4380],[16.7530,50.4510]]],
+['Skopiec',724,'Góry Kaczawskie',1,1,'Z Komarna.',[[15.8720,50.9370],[15.8850,50.9436]]],
+['Ślęża',718,'Masyw Ślęży',1,1,'Z Przełęczy Tąpadła.',[[16.7270,50.8620],[16.7090,50.8650]]],
+['Łysica',612,'Góry Świętokrzyskie',1,1,'Ze Świętej Katarzyny.',[[20.8850,50.9000],[20.9000,50.8908]]],
+['Kasprowy Wierch',1987,'Tatry',2,0,'Z Kuźnic przez Halę Gąsienicową.',[[19.9818,49.2695],[20.0074,49.2434],[19.9819,49.2319]]],
+['Giewont',1894,'Tatry',3,0,'Łańcuchy pod szczytem; nie wchodź podczas burzy.',[[19.9818,49.2695],[19.9516,49.2497],[19.9341,49.2509]]],
+['Szrenica',1362,'Karkonosze',1,0,'Obok wodospadu Kamieńczyka.',[[15.5080,50.8190],[15.5127,50.7925]]],
+['Połonina Wetlińska',1228,'Bieszczady',1,0,'Krótkie podejście i szeroki widok.',[[22.5800,49.1490],[22.5537,49.1636]]],
+['Pilsko',1557,'Beskid Żywiecki',2,0,'Z Korbielowa przez Halę Miziową.',[[19.3480,49.5640],[19.3140,49.5388],[19.3187,49.5268]]]];
+const LVL=['','Łatwy','Średni','Trudny'];
+const look=r=>r==='Tatry'?'Tatry':r==='Karkonosze'?'Karkonosze':r==='Bieszczady'?'Bieszczady':'Beskidy';
+let fSet=0,fLvl=0;
+function renderAtlas(){
+ $('cards').textContent='';
+ const list=ATLAS.filter(t=>(!fSet||t[4])&&(!fLvl||t[3]===fLvl));
+ for(const [name,h,range,lvl,kgp,desc,way] of list){
+  const d=document.createElement('div');d.className='card';
+  d.innerHTML=`<header class="${look(range)}"><small>${range} · ${h} m n.p.m.${kgp?' · KGP':''}</small><h3>${name}<span class="badge">${LVL[lvl]}</span></h3></header><p>${desc}</p><button>Pokaż trasę</button>`;
+  d.querySelector('button').onclick=()=>{
+   $('atlas').classList.remove('open');planning=false;$('plan').classList.remove('on');
+   pts=way.map(p=>[...p]);draw();
+   map.fitBounds(way.reduce((b,p)=>b.extend(p),new maplibregl.LngLatBounds(way[0],way[0])),{padding:90,pitch:50});
+  };
+  window.decorate?.(d,name);
+  $('cards').append(d);
+ }
+}
+function chips(box,labels,set){
+ const all=labels.map((label,i)=>{
+  const b=document.createElement('button');b.textContent=label;if(!i)b.className='on';
+  b.onclick=()=>{all.forEach(x=>x.classList.toggle('on',x===b));set(i);renderAtlas()};
+  $(box).append(b);return b;
+ });
+}
+chips('fSet',['Wszystkie','Korona Gór Polski (28)'],i=>fSet=i);
+chips('fLvl',['Każda trudność','Łatwe','Średnie','Trudne'],i=>fLvl=i);
+renderAtlas();
+
+// --- Wyszukiwarka (Nominatim: tylko po zatwierdzeniu, maks. 1 zapytanie na sekundę, z pamięcią wyników) ---
+const found=new Map();let last=0,busy=false,pin=null;
+const close=()=>$('results').classList.remove('open');
+function show(list,message){
+ const box=$('results');box.textContent='';box.classList.add('open');
+ for(const r of list){
+  const b=document.createElement('button');b.type='button';b.textContent=r.display_name;
+  b.onclick=()=>{
+   close();$('q').blur();const c=[+r.lon,+r.lat];
+   pin?.remove();pin=new maplibregl.Marker({color:'#d3372f'}).setLngLat(c).addTo(map);
+   map.flyTo({center:c,zoom:13,pitch:55});
+  };
+  box.append(b);
+ }
+ const p=document.createElement('p');
+ p.innerHTML=(message?message+'<br>':'')+'Wyszukiwanie: Nominatim, dane © OpenStreetMap. <a href="https://operations.osmfoundation.org/policies/nominatim/" target="_blank">Zasady korzystania</a>';
+ box.append(p);
+}
+$('search').onsubmit=async e=>{
+ e.preventDefault();const q=$('q').value.trim();if(!q||busy)return;
+ const key=q.toLowerCase();
+ if(found.has(key))return show(found.get(key),found.get(key).length?'':'Nic nie znaleziono.');
+ busy=true;show([],'Szukam…');
+ try{
+  await new Promise(r=>setTimeout(r,Math.max(0,last+1100-Date.now())));last=Date.now();
+  const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=6&accept-language=pl&q='+encodeURIComponent(q));
+  if(!r.ok)throw 0;const list=await r.json();found.set(key,list);
+  show(list,list.length?'':'Nic nie znaleziono.');
+ }catch(err){show([],'Nie udało się wyszukać. Sprawdź internet.')}
+ busy=false;
+};
+$('q').oninput=()=>{if(!$('q').value)close()};
+$('atlasBtn').onclick=()=>$('atlas').classList.add('open');
+
+map.on('click',e=>{close();if(planning){pts.push([+e.lngLat.lng.toFixed(6),+e.lngLat.lat.toFixed(6)]);draw()}});
+map.on('load',draw);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script><script src="config.js"></script>
+<script src="account.js"></script>
+</body></html>

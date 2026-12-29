@@ -1,0 +1,27 @@
+name: Zbuduj IPA
+on: workflow_dispatch
+jobs:
+  ipa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install
+      - name: Biblioteka mapy w srodku aplikacji
+        run: |
+          cp node_modules/maplibre-gl/dist/maplibre-gl.js node_modules/maplibre-gl/dist/maplibre-gl.css www/
+          sed -i '' 's#https://unpkg.com/maplibre-gl@4.7.1/dist/##g' www/index.html
+      - name: Projekt iOS
+        run: |
+          npx cap add ios
+          /usr/libexec/PlistBuddy -c "Add :NSLocationWhenInUseUsageDescription string 'Pozycja na mapie, nawigacja, SOS i odhaczanie szczytów.'" ios/App/App/Info.plist
+      - name: Kompilacja bez podpisu
+        run: |
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qr Szlaki3D.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: Szlaki3D-ipa, path: Szlaki3D.ipa }

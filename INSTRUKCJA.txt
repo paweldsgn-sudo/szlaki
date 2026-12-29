@@ -1,0 +1,7 @@
+1. Zaloz konto na github.com i nowe repozytorium (najlepiej z komputera).
+2. Wgraj do niego cala zawartosc tego folderu, RAZEM z ukrytym folderem .github.
+3. Zakladka Actions -> "Zbuduj IPA" -> Run workflow.
+4. Po zakonczeniu pobierz "Szlaki3D-ipa" (zip, w srodku Szlaki3D.ipa).
+5. Plik jest niepodpisany: zainstaluj go przez Sideloadly, AltStore lub SideStore (podpisza go Twoim Apple ID).
+   Przy darmowym Apple ID trzeba odnawiac co 7 dni.
+6. Na iPhonie wlacz Ustawienia -> Prywatnosc i ochrona -> Tryb dewelopera.
